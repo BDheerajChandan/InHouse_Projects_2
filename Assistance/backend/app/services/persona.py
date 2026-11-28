@@ -138,6 +138,7 @@ def validate(d: dict) -> dict:
         "response_length": d["response_length"],
         "greeting": (d.get("greeting") or "").strip()[:300],
         "custom_prompt": (d.get("custom_prompt") or "").strip()[:1500],
+        "user_prompt": (d.get("user_prompt") or "").strip()[:1000],
         "provider": provider,
         "model": model,
         "embedding_model": embedding_model,
@@ -180,3 +181,10 @@ def build_system_prompt(cfg: dict, memories: list[str]) -> str:
             + "\n".join(f"- {m}" for m in memories)
         )
     return "\n\n".join(parts)
+
+# ADD at the end of the file
+def apply_user_prompt(cfg: dict, text: str) -> str:
+    tpl = (cfg.get("user_prompt") or "").strip()
+    if not tpl:
+        return text
+    return tpl.replace("{message}", text) if "{message}" in tpl else f"{tpl}\n\n{text}"

@@ -13,7 +13,9 @@ class BotIn(BaseModel):
     preferred_language: str = Field("English", max_length=40)
     response_length: str = "Balanced"
     greeting: str = Field("", max_length=300)
+    # AFTER
     custom_prompt: str = Field("", max_length=1500)
+    user_prompt: str = Field("", max_length=1000)
     provider: str = Field(max_length=40)
     model: str = Field(max_length=100)
     embedding_model: str = Field("", max_length=100)

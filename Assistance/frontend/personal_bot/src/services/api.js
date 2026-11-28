@@ -44,6 +44,7 @@ export const api = {
   deleteAll: () => req("/data", { method: "DELETE" }),
 
   listConvs: (bid) => req(`${b(bid)}/conversations`),
+  deleteAllConvs: (bid) => req(`${b(bid)}/conversations`, { method: "DELETE" }),
   createConv: (bid) => req(`${b(bid)}/conversations`, { method: "POST" }),
   getMessages: (bid, id) => req(`${b(bid)}/conversations/${id}/messages?limit=100`),
   clearConv: (bid, id) => req(`${b(bid)}/conversations/${id}/clear`, { method: "POST" }),

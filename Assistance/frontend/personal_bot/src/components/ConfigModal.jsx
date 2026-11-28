@@ -41,6 +41,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
   const [length, setLength] = useState(initial?.response_length || "Balanced");
   const [greeting, setGreeting] = useState(initial?.greeting || "");
   const [prompt, setPrompt] = useState(initial?.custom_prompt || "");
+  const [userPrompt, setUserPrompt] = useState(initial?.user_prompt || "");
   const [mode, setMode] = useState(initial?.memory_mode || "session");
   const [budget, setBudget] = useState(initial?.token_budget || tb.default);
   const [adult, setAdult] = useState(initial?.adult_confirmed || false);
@@ -155,6 +156,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
     setLength("Balanced");
     setGreeting("");
     setPrompt("");
+    setUserPrompt("");
     setMode("session");
     setBudget(tb.default);
     setAdult(false);
@@ -192,6 +194,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
       response_length: length,
       greeting: greeting.trim(),
       custom_prompt: prompt.trim(),
+      user_prompt: userPrompt.trim(),      
       provider,
       model,
       embedding_model: embedModel,
@@ -396,15 +399,27 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
         </fieldset>
 
         <label className="field">
-          How should the bot behave? (optional)
+          System prompt (optional)
           <textarea
             rows={4}
             maxLength={1500}
             value={prompt}
-            placeholder="e.g. Talk like a close friend, keep messages short, call me Dheeraj, remind me to take breaks."
+            placeholder="How the bot should behave. e.g. Talk like a close friend, keep messages short, call me Dheeraj."
             onChange={(e) => setPrompt(e.target.value)}
           />
-          <small>{prompt.length}/1500</small>
+          <small>{prompt.length}/1500 · Added to the bot's system instructions on every request.</small>
+        </label>
+
+        <label className="field">
+          User prompt template (optional)
+          <textarea
+            rows={3}
+            maxLength={1000}
+            value={userPrompt}
+            placeholder="Applied to every message you send. Use {message} for your text, e.g. Answer in 3 bullet points: {message}"
+            onChange={(e) => setUserPrompt(e.target.value)}
+          />
+          <small>{userPrompt.length}/1000 · Without {"{message}"} the text is added before your message.</small>
         </label>
 
         <fieldset>

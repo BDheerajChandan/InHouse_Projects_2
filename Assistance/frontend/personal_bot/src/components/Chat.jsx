@@ -1,29 +1,56 @@
 // frontend/personal_bot/src/components/Chat.jsx
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, streamChat } from "../services/api";
-import { APP_LABEL, MODE_LABEL } from "../utils/constants";
+import { APP_LABEL, APP_NAME, DEVELOPER, MODE_LABEL } from "../utils/constants";
 import Markdown from "./Markdown";
-import Panel from "./Panel";
+import MemoryModal from "./MemoryModal";
+import Sidebar from "./Sidebar";
 
 const patchLast = (list, fn) => list.map((x, i) => (i === list.length - 1 ? fn(x) : x));
+const dayOf = (v) => new Date(v).toLocaleDateString("en-US");
+const timeOf = (v) => new Date(v).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+function Clock() {
+  const [t, setT] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setT(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="clock">
+      {t.toLocaleDateString("en-US")} || {t.toLocaleTimeString("en-US")}
+    </span>
+  );
+}
 
 export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
   const [convId, setConvId] = useState(null);
+  const [convs, setConvs] = useState([]);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
-  const [panel, setPanel] = useState(false);
+  const [memOpen, setMemOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
   const abortRef = useRef(null);
   const listRef = useRef(null);
   const stickRef = useRef(true);
   const busyRef = useRef(false);
 
+  const loadConvs = useCallback(async () => {
+    try {
+      setConvs(await api.listConvs(botId));
+    } catch {
+      /* sidebar refresh is best-effort */
+    }
+  }, [botId]);
+
   const openConv = useCallback(
     async (id) => {
       setLoading(true);
       setNotice("");
+      setSideOpen(false);
       try {
         setMessages(await api.getMessages(botId, id));
         setConvId(id);
@@ -40,6 +67,7 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
     (async () => {
       try {
         const list = await api.listConvs(botId);
+        setConvs(list);
         if (list.length) await openConv(list[0].id);
         else setLoading(false);
       } catch (e) {
@@ -67,6 +95,7 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
     const ctl = new AbortController();
     abortRef.current = ctl;
     const rid = crypto.randomUUID();
+    const at = new Date().toISOString();
     let placed = false;
     let saved = false;
     try {
@@ -78,8 +107,8 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
       setMessages((m) => {
         const base = regenerate
           ? m.filter((x, i) => !(i === m.length - 1 && x.role === "assistant"))
-          : [...m, { key: rid, role: "user", content }];
-        return [...base, { key: rid + "a", role: "assistant", content: "", pending: true }];
+          : [...m, { key: rid, role: "user", content, created_at: at }];
+        return [...base, { key: rid + "a", role: "assistant", content: "", pending: true, created_at: at }];
       });
       placed = true;
       stickRef.current = true;
@@ -100,6 +129,7 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
       busyRef.current = false;
       setBusy(false);
       abortRef.current = null;
+      loadConvs();
     }
   }
 
@@ -123,6 +153,29 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
     setConvId(null);
     setMessages([]);
     setNotice("");
+    setSideOpen(false);
+  }
+
+  async function removeConv(id) {
+    if (!window.confirm("Delete this conversation?")) return;
+    try {
+      await api.deleteConv(botId, id);
+      setConvs((c) => c.filter((x) => x.id !== id));
+      if (id === convId) newChat();
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
+
+  async function removeAll() {
+    if (!window.confirm("Delete ALL conversations of this bot?")) return;
+    try {
+      await api.deleteAllConvs(botId);
+      setConvs([]);
+      newChat();
+    } catch (e) {
+      setNotice(e.message);
+    }
   }
 
   function exportChat() {
@@ -148,94 +201,121 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
   const last = visible[visible.length - 1];
   const label =
     cfg.assistant_type === "romantic" ? `Romantic AI · ${cfg.relationship_persona}` : "Personal Assistant";
+  const greetingAt = new Date().toISOString();
 
   return (
-    <div className="chat">
-      <header className="header">
-        <button className="btn ghost sm" onClick={onBack}>← Bots</button>
-        <div className="avatar" aria-hidden="true">{cfg.display_name[0].toUpperCase()}</div>
-        <div className="who">
-          <strong>{cfg.display_name}</strong>
-          <small>{label}</small>
+    <div className="chat-app">
+      <header className="topbar">
+        <div className="left">
+          <button className="btn ghost sm menu-btn" onClick={() => setSideOpen((o) => !o)} aria-label="Toggle sidebar">
+            ☰
+          </button>
+          <button className="btn ghost sm" onClick={onBack}>← Back</button>
+          <span className="title">🤖 {APP_NAME}</span>
         </div>
-        <span className="badge" title="Current memory mode">{MODE_LABEL[cfg.memory_mode]}</span>
-        <div className="row">
-          <button className="btn ghost sm" onClick={() => setPanel((p) => !p)}>Memory & chats</button>
-          <button className="btn ghost sm" onClick={onSettings}>Settings</button>
-          {visible.length > 0 && <button className="btn ghost sm" onClick={exportChat}>Export</button>}
-          <button className="btn primary sm" onClick={newChat}>New chat</button>
-        </div>
+        <Clock />
+        <div className="right">{DEVELOPER}</div>
       </header>
 
-      <div className="body">
-        <main className="messages" ref={listRef} onScroll={onScroll} aria-live="polite">
-          {loading && <p className="muted center-text">Loading…</p>}
-          {!loading && visible.length === 0 && (
-            <div className="msg bot">
-              <div className="bubble">
-                {cfg.greeting || `Hi, I'm ${cfg.display_name}. What's on your mind today?`}
-              </div>
-            </div>
-          )}
-          {visible.map((m, i) => (
-            <div key={m.id || m.key} className={`msg ${m.role === "user" ? "me" : "bot"}`}>
-              <div className={`bubble ${m.error ? "failed" : ""}`}>
-                {m.content ? <Markdown text={m.content} /> : m.pending ? <span className="dots">Thinking…</span> : null}
-                {m.error && (
-                  <div className="row">
-                    <span className="error">{m.error}</span>
-                    <button className="btn ghost sm" onClick={() => retry(m)} disabled={busy}>Retry</button>
+      <div className="chat-layout">
+        <Sidebar
+          botId={botId}
+          cfg={cfg}
+          convs={convs}
+          convId={convId}
+          open={sideOpen}
+          canExport={visible.length > 0}
+          onNew={newChat}
+          onOpen={openConv}
+          onDelete={removeConv}
+          onDeleteAll={removeAll}
+          onSettings={onSettings}
+          onMemory={() => setMemOpen(true)}
+          onExport={exportChat}
+        />
+        <div className={`scrim ${sideOpen ? "on" : ""}`} onClick={() => setSideOpen(false)} />
+
+        <section className="main">
+          <div className="main-head">
+            <strong>🤖 {cfg.display_name}</strong>
+            <small>
+              Bot: {botId.slice(0, 8)} · Chat: {convId ? convId.slice(0, 8) : "new"} · {label} · {MODE_LABEL[cfg.memory_mode]}
+            </small>
+          </div>
+
+          <div className="messages" ref={listRef} onScroll={onScroll} aria-live="polite">
+            {loading && <p className="muted center-text">Loading…</p>}
+
+            {!loading && visible.length === 0 && (
+              <>
+                <span className="date-pill">{dayOf(greetingAt)}</span>
+                <div className="msg bot">
+                  <div className="bubble">
+                    <span className="who">{cfg.display_name}</span>
+                    {cfg.greeting || `Hi, I'm ${cfg.display_name}. What's on your mind today?`}
                   </div>
-                )}
-              </div>
-              {m.role === "assistant" && m.content && !m.pending && (
-                <div className="row actions">
-                  <button className="link" onClick={() => navigator.clipboard.writeText(m.content)}>Copy</button>
-                  {i === visible.length - 1 && !busy && !m.error && (
-                    <button className="link" onClick={() => run({ regenerate: true })}>Regenerate</button>
-                  )}
                 </div>
+              </>
+            )}
+
+            {visible.map((m, i) => {
+              const stamp = m.created_at;
+              const showDate = stamp && (i === 0 || dayOf(visible[i - 1].created_at) !== dayOf(stamp));
+              return (
+                <Fragment key={m.id || m.key}>
+                  {showDate && <span className="date-pill">{dayOf(stamp)}</span>}
+                  <div className={`msg ${m.role === "user" ? "me" : "bot"}`}>
+                    <div className={`bubble ${m.error ? "failed" : ""}`}>
+                      <span className="who">{m.role === "user" ? "You" : cfg.display_name}</span>
+                      {m.content ? <Markdown text={m.content} /> : m.pending ? <span className="dots">Thinking…</span> : null}
+                      {m.error && (
+                        <div className="row">
+                          <span className="error">{m.error}</span>
+                          <button className="btn ghost sm" onClick={() => retry(m)} disabled={busy}>Retry</button>
+                        </div>
+                      )}
+                      {stamp && <span className="time">{timeOf(stamp)}</span>}
+                    </div>
+                    {m.role === "assistant" && m.content && !m.pending && (
+                      <div className="row actions">
+                        <button className="link" onClick={() => navigator.clipboard.writeText(m.content)}>Copy</button>
+                        {i === visible.length - 1 && !busy && !m.error && (
+                          <button className="link" onClick={() => run({ regenerate: true })}>Regenerate</button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Fragment>
+              );
+            })}
+            {notice && <p className="error" role="alert">{notice}</p>}
+          </div>
+
+          <footer className="composer">
+            <div className="row grow">
+              <textarea
+                rows={1}
+                value={input}
+                placeholder="Type a message… (Enter to send, Shift+Enter for new line)"
+                aria-label="Message"
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={onKeyDown}
+                maxLength={4000}
+              />
+              {busy ? (
+                <button className="btn danger" onClick={() => abortRef.current?.abort()}>Stop</button>
+              ) : (
+                <button className="btn grad" onClick={send} disabled={!input.trim() || last?.pending}>Send</button>
               )}
             </div>
-          ))}
-          {notice && <p className="error" role="alert">{notice}</p>}
-        </main>
-
-        {panel && (
-          <Panel
-            botId={botId}
-            cfg={cfg}
-            convId={convId}
-            onClose={() => setPanel(false)}
-            onOpen={(id) => openConv(id)}
-            onCurrentGone={newChat}
-            onCleared={() => setMessages([])}
-            onDeleted={onDeleted}
-          />
-        )}
+            <small className="muted">
+              {cfg.display_name} is an AI, not a real person. · {APP_LABEL}
+            </small>
+          </footer>
+        </section>
       </div>
 
-      <footer className="composer">
-        <div className="row grow">
-          <textarea
-            rows={1}
-            value={input}
-            placeholder={`Message ${cfg.display_name}…`}
-            aria-label="Message"
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            maxLength={4000}
-          />
-          {busy ? (
-            <button className="btn danger" onClick={() => abortRef.current?.abort()}>Stop</button>
-          ) : (
-            <button className="btn primary" onClick={send} disabled={!input.trim() || last?.pending}>Send</button>
-          )}
-        </div>
-        <small className="muted">
-          {cfg.display_name} is an AI, not a real person. · {APP_LABEL}
-        </small>
-      </footer>
+      {memOpen && <MemoryModal botId={botId} cfg={cfg} onClose={() => setMemOpen(false)} onDeleted={onDeleted} />}
     </div>
   );
 }

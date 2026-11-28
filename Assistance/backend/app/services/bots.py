@@ -10,7 +10,7 @@ MAX_BOTS = 20
 
 FIELDS = [
     "assistant_type", "relationship_persona", "display_name", "personality_traits",
-    "conversation_style", "preferred_language", "response_length", "greeting", "custom_prompt",
+    "conversation_style", "preferred_language", "response_length", "greeting", "custom_prompt", "user_prompt",
     "provider", "model", "embedding_model", "key_source", "ollama_mode", "base_url",
     "token_budget", "memory_mode", "adult_confirmed",
 ]

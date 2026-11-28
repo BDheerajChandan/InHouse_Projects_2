@@ -33,6 +33,14 @@ def create_conversation(bot_id: str, user: str = Depends(get_user)):
         )
     return {"id": cid, "title": "New chat", "updated_at": t}
 
+# AFTER
+@router.delete("/bots/{bot_id}/conversations")
+def delete_all_conversations(bot_id: str, user: str = Depends(get_user)):
+    with db() as c:
+        own_bot(c, bot_id, user)
+        c.execute("DELETE FROM conversations WHERE bot_id=%s AND user_id=%s", (bot_id, user))
+    return {"ok": True}
+
 
 @router.get("/bots/{bot_id}/conversations/{cid}/messages")
 def get_messages(

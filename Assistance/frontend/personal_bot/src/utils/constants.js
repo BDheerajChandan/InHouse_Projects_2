@@ -13,6 +13,10 @@ export const MODE_INFO = {
     "Also remembers useful preferences, goals and projects across chats. Sensitive details are never saved. You can review, edit and delete everything.",
 };
 
+// AFTER
+export const APP_NAME = "DJ Chatbot";
+export const DEVELOPER = "Developed by Dheeraj";
+
 const env = import.meta.env;
 export const APP_LABEL = [
   `v${env.VITE_APP_VERSION || "dev"}`,

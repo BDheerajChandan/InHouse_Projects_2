@@ -72,6 +72,8 @@ async def chat(bot_id: str, cid: str, body: ChatIn, user: str = Depends(get_user
         if mode == "disabled"
         else memory.session_history(cid, cfg["token_budget"])
     )
+    if history and history[-1]["role"] == "user":
+        history[-1] = {**history[-1], "content": persona.apply_user_prompt(cfg, history[-1]["content"])}
     ctx = [{"role": "system", "content": persona.build_system_prompt(cfg, mems)}] + history
 
     def save_reply(content: str) -> str:
