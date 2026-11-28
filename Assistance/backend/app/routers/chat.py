@@ -61,8 +61,12 @@ async def chat(bot_id: str, cid: str, body: ChatIn, user: str = Depends(get_user
             )
         c.execute("UPDATE bots SET updated_at=%s WHERE id=%s", (now(), bot_id))
 
-    mode, provider, model = cfg["memory_mode"], cfg["provider"], cfg["model"]
-    mems = memory.retrieve(user, bot_id, text) if mode == "long_term" else []
+    conn = bots.get_conn(user, bot_id)
+    mode, model = cfg["memory_mode"], cfg["model"]
+    emb_model = cfg.get("embedding_model", "")
+    mems = (
+        await memory.retrieve(user, bot_id, text, conn, emb_model) if mode == "long_term" else []
+    )
     history = (
         [{"role": "user", "content": text}]
         if mode == "disabled"
@@ -82,7 +86,7 @@ async def chat(bot_id: str, cid: str, body: ChatIn, user: str = Depends(get_user
     async def gen():
         parts: list[str] = []
         try:
-            async for d in stream_chat(provider, model, ctx):
+            async for d in stream_chat(conn, model, ctx):
                 parts.append(d)
                 yield _sse({"type": "delta", "text": d})
             full = "".join(parts).strip()
@@ -91,7 +95,7 @@ async def chat(bot_id: str, cid: str, body: ChatIn, user: str = Depends(get_user
             mid = save_reply(full)
             yield _sse({"type": "done", "id": mid})
             if mode == "long_term":
-                memory.spawn(memory.extract(user, bot_id, cid, text, provider, model))
+                memory.spawn(memory.extract(user, bot_id, cid, text, conn, model, emb_model))
         except LLMError as e:
             yield _sse({"type": "error", "message": str(e)})
         except asyncio.CancelledError:

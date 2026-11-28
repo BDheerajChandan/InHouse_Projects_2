@@ -16,9 +16,24 @@ class BotIn(BaseModel):
     custom_prompt: str = Field("", max_length=1500)
     provider: str = Field(max_length=40)
     model: str = Field(max_length=100)
+    embedding_model: str = Field("", max_length=100)
+    key_source: str = "env"
+    api_key: str = Field("", max_length=500)
+    ollama_mode: str = "local"
+    base_url: str = Field("", max_length=300)
     token_budget: int = 3000
     memory_mode: str
     adult_confirmed: bool = False
+
+
+class ModelsIn(BaseModel):
+    provider: str = Field(max_length=40)
+    key_source: str = "env"
+    api_key: str = Field("", max_length=500)
+    ollama_mode: str = "local"
+    base_url: str = Field("", max_length=300)
+    bot_id: Optional[str] = None
+    refresh: bool = False
 
 
 class ChatIn(BaseModel):

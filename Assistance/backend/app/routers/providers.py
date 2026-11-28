@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.config.providers import PROVIDERS
 from app.deps import get_user
-from app.services import providers
+from app.schemas import ModelsIn
+from app.services import bots, providers
 from app.services.errors import LLMError
 
 router = APIRouter()
@@ -14,13 +15,16 @@ def list_providers(user: str = Depends(get_user)):
     return providers.list_providers()
 
 
-@router.get("/providers/{pid}/models")
-async def list_models(pid: str, refresh: bool = False, user: str = Depends(get_user)):
-    if pid not in PROVIDERS:
+@router.post("/providers/models")
+async def list_models(body: ModelsIn, user: str = Depends(get_user)):
+    if body.provider not in PROVIDERS:
         raise HTTPException(404, "Unknown provider")
-    if not providers.is_configured(pid):
-        raise HTTPException(400, f"{PROVIDERS[pid]['label']} API key is not set in backend/.env.")
+    conn = providers.make_conn(body.provider, body.key_source, body.api_key, body.ollama_mode, body.base_url)
+    if conn["key_source"] == "custom" and not conn["api_key"] and body.bot_id:
+        stored = bots.get_conn(user, body.bot_id)
+        if stored and stored["provider"] == conn["provider"] and stored["key_source"] == "custom":
+            conn["api_key"] = stored["api_key"]
     try:
-        return await providers.fetch_models(pid, refresh)
+        return await providers.fetch_models(conn, body.refresh)
     except LLMError as e:
         raise HTTPException(502, str(e))

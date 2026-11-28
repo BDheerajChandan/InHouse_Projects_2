@@ -4,13 +4,15 @@ from typing import Optional
 
 from app.database.connection import db
 from app.database.utils import new_id, now
+from app.services.providers import key_preview, make_conn
 
 MAX_BOTS = 20
 
 FIELDS = [
     "assistant_type", "relationship_persona", "display_name", "personality_traits",
     "conversation_style", "preferred_language", "response_length", "greeting", "custom_prompt",
-    "provider", "model", "token_budget", "memory_mode", "adult_confirmed",
+    "provider", "model", "embedding_model", "key_source", "ollama_mode", "base_url",
+    "token_budget", "memory_mode", "adult_confirmed",
 ]
 
 
@@ -18,6 +20,9 @@ def _out(r: dict) -> dict:
     d = dict(r)
     d["personality_traits"] = json.loads(d["personality_traits"])
     d["adult_confirmed"] = bool(d["adult_confirmed"])
+    key = d.pop("api_key", "")
+    d["has_key"] = bool(key)
+    d["key_preview"] = key_preview(key)
     d.pop("user_id", None)
     return d
 
@@ -48,25 +53,43 @@ def get_bot(user: str, bot_id: str) -> Optional[dict]:
     return _out(r) if r else None
 
 
+def get_conn(user: str, bot_id: str) -> Optional[dict]:
+    with db() as c:
+        r = c.execute(
+            "SELECT provider,key_source,ollama_mode,base_url,api_key FROM bots WHERE id=%s AND user_id=%s",
+            (bot_id, user),
+        ).fetchone()
+    if not r:
+        return None
+    return make_conn(r["provider"], r["key_source"], r["api_key"], r["ollama_mode"], r["base_url"])
+
+
 def create_bot(user: str, cfg: dict) -> str:
     bid, t = new_id(), now()
-    cols = ",".join(FIELDS)
-    marks = ",".join(["%s"] * (len(FIELDS) + 5))
+    cols = ",".join(FIELDS + ["api_key"])
+    marks = ",".join(["%s"] * (len(FIELDS) + 6))
+    key = cfg.get("api_key", "") if cfg["key_source"] == "custom" else ""
     with db() as c:
         c.execute(
             f"INSERT INTO bots(id,user_id,{cols},configuration_version,created_at,updated_at) VALUES({marks})",
-            (bid, user, *_vals(cfg), 1, t, t),
+            (bid, user, *_vals(cfg), key, 1, t, t),
         )
     return bid
 
 
 def update_bot(user: str, bot_id: str, cfg: dict) -> bool:
-    sets = ",".join(f"{f}=%s" for f in FIELDS)
+    sets, vals = [f"{f}=%s" for f in FIELDS], _vals(cfg)
+    if cfg["key_source"] != "custom":
+        sets.append("api_key=%s")
+        vals.append("")
+    elif cfg.get("api_key"):
+        sets.append("api_key=%s")
+        vals.append(cfg["api_key"])
     with db() as c:
         cur = c.execute(
-            f"UPDATE bots SET {sets}, configuration_version=configuration_version+1, updated_at=%s "
+            f"UPDATE bots SET {','.join(sets)}, configuration_version=configuration_version+1, updated_at=%s "
             "WHERE id=%s AND user_id=%s",
-            (*_vals(cfg), now(), bot_id, user),
+            (*vals, now(), bot_id, user),
         )
         return cur.rowcount > 0
 

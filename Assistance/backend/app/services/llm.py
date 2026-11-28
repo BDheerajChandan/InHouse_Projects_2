@@ -4,6 +4,7 @@ import json
 
 import httpx
 
+from app.config.providers import PROVIDERS
 from app.config.settings import settings
 from app.services import providers
 from app.services.errors import LLMError
@@ -19,11 +20,15 @@ def _status_msg(code: int) -> str:
     return f"The AI provider returned an error ({code})."
 
 
-async def stream_chat(provider: str, model: str, messages: list[dict]):
-    base_url, api_key = providers.resolve(provider)
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+async def stream_chat(conn: dict, model: str, messages: list[dict]):
+    base_url, api_key = providers.resolve(conn)
+    spec = PROVIDERS[conn["provider"]]
+    label = spec["label"]
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     payload = {"model": model, "messages": messages, "stream": True, "temperature": 0.8}
-    timeout = httpx.Timeout(settings.LLM_TIMEOUT, connect=10)
+    timeout = httpx.Timeout(float(spec.get("timeout") or settings.LLM_TIMEOUT), connect=10)
     async with httpx.AsyncClient(timeout=timeout) as client:
         for attempt in range(2):
             try:
@@ -49,11 +54,11 @@ async def stream_chat(provider: str, model: str, messages: list[dict]):
                             yield delta
                     return
             except httpx.HTTPError:
-                raise LLMError("The AI provider is unreachable or timed out.")
+                raise LLMError(f"{label} is unreachable or timed out.")
 
 
-async def complete(provider: str, model: str, messages: list[dict]) -> str:
+async def complete(conn: dict, model: str, messages: list[dict]) -> str:
     out = ""
-    async for d in stream_chat(provider, model, messages):
+    async for d in stream_chat(conn, model, messages):
         out += d
     return out

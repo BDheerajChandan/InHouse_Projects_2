@@ -5,10 +5,13 @@ import re
 
 from app.database.connection import db
 from app.database.utils import new_id, now
+from app.services.embeddings import cosine, embed
+from app.services.errors import LLMError
 from app.services.llm import complete
 
 CATEGORIES = {"preference", "goal", "project", "fact"}
 MAX_MEMORIES = 200
+SEMANTIC_MIN = 0.35
 SENSITIVE = re.compile(
     r"\b(health|medical|diagnos\w*|therapy|depress\w*|anxiety|sex\w*|intimate|religio\w*|politic\w*|"
     r"password|salary|bank|credit card|passport|ssn|suicid\w*|abus\w*)\b",
@@ -32,6 +35,14 @@ def _norm(s: str) -> str:
     return re.sub(r"\W+", " ", s.lower()).strip()
 
 
+def _vec(raw: str) -> list[float]:
+    try:
+        v = json.loads(raw) if raw else []
+        return v if isinstance(v, list) else []
+    except ValueError:
+        return []
+
+
 def session_history(conversation_id: str, token_budget: int) -> list[dict]:
     with db() as c:
         rows = c.execute(
@@ -48,22 +59,40 @@ def session_history(conversation_id: str, token_budget: int) -> list[dict]:
     return out[::-1]
 
 
-def retrieve(user_id: str, bot_id: str, query: str, limit: int = 5) -> list[str]:
-    q = _tok(query)
+async def retrieve(
+    user_id: str, bot_id: str, query: str, conn: dict | None = None, embedding_model: str = "", limit: int = 5
+) -> list[str]:
     with db() as c:
         rows = c.execute(
-            "SELECT category, content FROM memories WHERE user_id=%s AND bot_id=%s", (user_id, bot_id)
+            "SELECT category, content, embedding FROM memories WHERE user_id=%s AND bot_id=%s",
+            (user_id, bot_id),
         ).fetchall()
+    if not rows:
+        return []
+    qv: list[float] = []
+    if embedding_model and conn:
+        try:
+            qv = await embed(conn, embedding_model, query)
+        except LLMError:
+            qv = []
+    q = _tok(query)
     scored = []
     for r in rows:
-        s = len(q & _tok(r["content"]))
+        mv = _vec(r["embedding"])
+        if qv and mv and len(mv) == len(qv):
+            sim = cosine(qv, mv)
+            s = sim if sim >= SEMANTIC_MIN else 0.0
+        else:
+            s = len(q & _tok(r["content"])) * 0.2
         if s > 0 or r["category"] == "preference":
             scored.append((s, r["content"]))
     scored.sort(key=lambda x: -x[0])
     return [t for _, t in scored[:limit]]
 
 
-def upsert(user_id: str, bot_id: str, conversation_id: str | None, category: str, content: str):
+def upsert(
+    user_id: str, bot_id: str, conversation_id: str | None, category: str, content: str, embedding: str = ""
+):
     n, toks = _norm(content), _tok(content)
     with db() as c:
         rows = c.execute(
@@ -74,24 +103,33 @@ def upsert(user_id: str, bot_id: str, conversation_id: str | None, category: str
             union = toks | other
             if _norm(r["content"]) == n or (union and len(toks & other) / len(union) >= 0.6):
                 c.execute(
-                    "UPDATE memories SET content=%s, category=%s, updated_at=%s WHERE id=%s AND user_id=%s",
-                    (content, category, now(), r["id"], user_id),
+                    "UPDATE memories SET content=%s, category=%s, embedding=%s, updated_at=%s "
+                    "WHERE id=%s AND user_id=%s",
+                    (content, category, embedding, now(), r["id"], user_id),
                 )
                 return
         if len(rows) >= MAX_MEMORIES:
             return
         t = now()
         c.execute(
-            "INSERT INTO memories(id,user_id,bot_id,category,content,source_conversation_id,created_at,updated_at) "
-            "VALUES(%s,%s,%s,%s,%s,%s,%s,%s)",
-            (new_id(), user_id, bot_id, category, content, conversation_id, t, t),
+            "INSERT INTO memories(id,user_id,bot_id,category,content,embedding,source_conversation_id,"
+            "created_at,updated_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (new_id(), user_id, bot_id, category, content, embedding, conversation_id, t, t),
         )
 
 
-async def extract(user_id: str, bot_id: str, conversation_id: str, user_text: str, provider: str, model: str):
+async def extract(
+    user_id: str,
+    bot_id: str,
+    conversation_id: str,
+    user_text: str,
+    conn: dict,
+    model: str,
+    embedding_model: str = "",
+):
     try:
         raw = await complete(
-            provider,
+            conn,
             model,
             [{"role": "system", "content": EXTRACT_PROMPT}, {"role": "user", "content": user_text}],
         )
@@ -102,7 +140,13 @@ async def extract(user_id: str, bot_id: str, conversation_id: str, user_text: st
             content = str(it.get("content", "")).strip()[:200]
             cat = it.get("category")
             if cat in CATEGORIES and len(content) >= 4 and not SENSITIVE.search(content):
-                upsert(user_id, bot_id, conversation_id, cat, content)
+                emb = ""
+                if embedding_model:
+                    try:
+                        emb = json.dumps(await embed(conn, embedding_model, content))
+                    except LLMError:
+                        emb = ""
+                upsert(user_id, bot_id, conversation_id, cat, content, emb)
     except Exception:
         return  # extraction is best-effort and must never break chat
 
@@ -120,7 +164,8 @@ def list_memories(user_id: str, bot_id: str) -> list[dict]:
 def update_memory(user_id: str, bot_id: str, mid: str, content: str) -> bool:
     with db() as c:
         cur = c.execute(
-            "UPDATE memories SET content=%s, updated_at=%s WHERE id=%s AND user_id=%s AND bot_id=%s",
+            "UPDATE memories SET content=%s, embedding='', updated_at=%s "
+            "WHERE id=%s AND user_id=%s AND bot_id=%s",
             (content, now(), mid, user_id, bot_id),
         )
         return cur.rowcount > 0

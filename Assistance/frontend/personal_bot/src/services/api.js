@@ -34,7 +34,7 @@ const b = (id) => `/bots/${id}`;
 export const api = {
   options: () => req("/options"),
   providers: () => req("/providers"),
-  models: (id, refresh = false) => req(`/providers/${id}/models${refresh ? "?refresh=true" : ""}`),
+  models: (body) => req("/providers/models", { method: "POST", body }),
 
   listBots: () => req("/bots"),
   getBot: (id) => req(b(id)),

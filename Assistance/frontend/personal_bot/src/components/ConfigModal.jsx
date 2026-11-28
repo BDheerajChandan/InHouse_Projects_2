@@ -4,6 +4,26 @@ import { api } from "../services/api";
 import { MODE_INFO, MODE_LABEL } from "../utils/constants";
 
 const NAMES = { assistant: "Nova", Girlfriend: "Aria", Boyfriend: "Aiden" };
+const EMPTY = { chat: [], embedding: [], source: "" };
+
+function Tabs({ value, onChange, items }) {
+  return (
+    <div className="tabs" role="tablist">
+      {items.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={value === id}
+          className={value === id ? "on" : ""}
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function ConfigModal({ options, initial, saving, error, onSave, onCancel }) {
   const tb = options.token_budget || { min: 500, max: 32000, default: 3000 };
@@ -28,49 +48,83 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
 
   const [providers, setProviders] = useState([]);
   const [provider, setProvider] = useState(initial?.provider || "");
+  const [keySource, setKeySource] = useState(initial?.key_source || "env");
+  const [apiKey, setApiKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [ollamaMode, setOllamaMode] = useState(initial?.ollama_mode || "local");
+  const [baseUrl, setBaseUrl] = useState(initial?.base_url || "");
   const [model, setModel] = useState(initial?.model || "");
-  const [models, setModels] = useState([]);
+  const [embedModel, setEmbedModel] = useState(initial?.embedding_model || "");
+  const [models, setModels] = useState(EMPTY);
   const [mState, setMState] = useState({ loading: false, error: "" });
 
   const romantic = type === "romantic";
   const traitList = romantic ? options.romantic_traits : options.assistant_traits;
   const selected = traits[type];
-  const activeProvider = providers.find((p) => p.id === provider);
-  const modelOptions = model && !models.includes(model) ? [model, ...models] : models;
+
+  const active = providers.find((p) => p.id === provider);
+  const isOllama = !!active?.ollama;
+  const local = isOllama && ollamaMode === "local";
+  const custom = isOllama ? !local : keySource === "custom";
+  const savedKey = !!initial?.has_key && initial?.provider === provider && initial?.key_source === "custom";
+  const envReady = !!active && !isOllama && active.env_configured;
+  const ready = !!active && (local || (custom ? (isOllama ? !!baseUrl.trim() : !!apiKey.trim() || savedKey) : envReady));
+
+  const chatOptions = model && !models.chat.includes(model) ? [model, ...models.chat] : models.chat;
+  const embedOptions =
+    embedModel && !models.embedding.includes(embedModel) ? [embedModel, ...models.embedding] : models.embedding;
 
   useEffect(() => {
     api
       .providers()
       .then((list) => {
         setProviders(list);
-        setProvider((cur) => cur || list.find((p) => p.configured)?.id || "");
+        setProvider((cur) => cur || list[0]?.id || "");
       })
       .catch((e) => setMState({ loading: false, error: e.message }));
   }, []);
 
-  function loadModels(pid, refresh = false) {
-    if (!pid) return;
+  function loadModels(refresh = false) {
+    if (!provider) return;
     setMState({ loading: true, error: "" });
     api
-      .models(pid, refresh)
-      .then((list) => {
-        setModels(list);
-        setModel((m) => (list.includes(m) ? m : list[0] || m));
-        setMState({ loading: false, error: list.length ? "" : "No models returned for this provider." });
+      .models({
+        provider,
+        key_source: custom ? "custom" : "env",
+        api_key: apiKey.trim(),
+        ollama_mode: isOllama ? ollamaMode : "local",
+        base_url: baseUrl.trim(),
+        bot_id: initial?.id || null,
+        refresh,
+      })
+      .then((res) => {
+        const m = { chat: res.chat || [], embedding: res.embedding || [], source: res.source || "" };
+        setModels(m);
+        setModel((cur) => (m.chat.includes(cur) ? cur : m.chat[0] || cur));
+        setEmbedModel((cur) => (m.embedding.includes(cur) ? cur : ""));
+        setMState({ loading: false, error: m.chat.length ? "" : "No chat models found." });
       })
       .catch((e) => {
-        setModels([]);
+        setModels(EMPTY);
         setMState({ loading: false, error: e.message });
       });
   }
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => loadModels(provider), [provider]);
+  useEffect(() => {
+    if (ready) loadModels(false);
+    else setModels(EMPTY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, ollamaMode, keySource, providers.length]);
 
   function chooseProvider(id) {
     setProvider(id);
+    setKeySource("env");
+    setApiKey("");
+    setOllamaMode("local");
+    setBaseUrl("");
     setModel("");
-    setModels([]);
+    setEmbedModel("");
+    setModels(EMPTY);
   }
 
   function chooseType(t) {
@@ -104,7 +158,8 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
     setMode("session");
     setBudget(tb.default);
     setAdult(false);
-    setModel(models[0] || "");
+    setModel(models.chat[0] || "");
+    setEmbedModel("");
     setErrs([]);
   }
 
@@ -117,6 +172,11 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
     if (!selected.length) list.push("Select at least one personality trait.");
     if (!name.trim()) list.push("Enter a name for your companion.");
     if (!provider) list.push("Choose an AI provider.");
+    if (provider && !local) {
+      if (isOllama && !baseUrl.trim()) list.push("Enter the Ollama server URL.");
+      if (!isOllama && custom && !apiKey.trim() && !savedKey) list.push("Enter an API key or switch to the Dynamic tab.");
+      if (!isOllama && !custom && !envReady) list.push(`${active?.env_var} is not set in backend/.env.`);
+    }
     if (!model) list.push("Choose a model.");
     if (!Number.isInteger(budgetNum) || budgetNum < tb.min || budgetNum > tb.max)
       list.push(`Token budget must be between ${tb.min} and ${tb.max}.`);
@@ -134,11 +194,35 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
       custom_prompt: prompt.trim(),
       provider,
       model,
+      embedding_model: embedModel,
+      key_source: custom ? "custom" : "env",
+      api_key: custom ? apiKey.trim() : "",
+      ollama_mode: isOllama ? ollamaMode : "local",
+      base_url: isOllama && !local && custom ? baseUrl.trim() : "",
       token_budget: budgetNum,
       memory_mode: mode,
       adult_confirmed: romantic && adult,
     });
   }
+
+  const keyInput = (label, optional) => (
+    <label className="field">
+      {label}
+      <div className="row grow">
+        <input
+          type={showKey ? "text" : "password"}
+          value={apiKey}
+          autoComplete="new-password"
+          placeholder={savedKey ? `Saved key ${initial.key_preview} — leave blank to keep` : optional ? "Optional" : "Paste your API key"}
+          onChange={(e) => setApiKey(e.target.value)}
+        />
+        <button type="button" className="btn ghost sm" onClick={() => setShowKey((s) => !s)}>
+          {showKey ? "Hide" : "Show"}
+        </button>
+      </div>
+      <small>Stored on the server and never shown again.</small>
+    </label>
+  );
 
   return (
     <div className="backdrop">
@@ -205,30 +289,109 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
                   Select provider…
                 </option>
                 {providers.map((p) => (
-                  <option key={p.id} value={p.id} disabled={!p.configured}>
-                    {p.label} — {p.configured ? `key ${p.key_preview}` : "no API key in .env"}
+                  <option key={p.id} value={p.id}>
+                    {p.label}
                   </option>
                 ))}
               </select>
             </label>
-            {activeProvider?.configured && <small>API key in use: {activeProvider.key_preview}</small>}
+
+            {isOllama && (
+              <Tabs
+                value={ollamaMode}
+                onChange={setOllamaMode}
+                items={[
+                  ["local", "Local"],
+                  ["server", "Server"],
+                ]}
+              />
+            )}
+
+            {local && (
+              <small>
+                Uses Ollama on the machine running the backend ({active.local_url}). Models are read with{" "}
+                <code>ollama list</code>. No API key or internet needed.
+              </small>
+            )}
+
+            {provider && !local && (
+              <>
+                {isOllama ? (
+                  <>
+                    <label className="field">
+                      Ollama server URL
+                      <input value={baseUrl} placeholder="http://192.168.1.10:11434" onChange={(e) => setBaseUrl(e.target.value)} />
+                    </label>
+                    {keyInput("API key (optional)", true)}
+                  </>
+                ) : (
+                  <>
+                    <Tabs
+                      value={keySource}
+                      onChange={setKeySource}
+                      items={[
+                        ["custom", "Static"],
+                        ["env", "Dynamic"],
+                      ]}
+                    />
+                    {custom ? (
+                      keyInput("API key", false)
+                    ) : (
+                      <small>
+                        {active?.env_configured
+                          ? `Using ${active.env_var} from backend/.env: ${active.key_preview}`
+                          : `${active?.env_var} is not set in backend/.env. Add it there or use the Static tab.`}
+                      </small>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
             <label className="field">
-              Model
+              Chat model
               <select value={model} onChange={(e) => setModel(e.target.value)} disabled={!provider || mState.loading}>
-                {!modelOptions.length && <option value="">{mState.loading ? "Loading models…" : "No models available"}</option>}
-                {modelOptions.map((m) => (
+                {!chatOptions.length && (
+                  <option value="">{mState.loading ? "Loading models…" : "No models loaded"}</option>
+                )}
+                {chatOptions.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
                 ))}
               </select>
             </label>
+
+            {(embedOptions.length > 0 || mState.loading) && (
+              <label className="field">
+                Embedding model (optional)
+                <select value={embedModel} onChange={(e) => setEmbedModel(e.target.value)} disabled={mState.loading}>
+                  <option value="">None (keyword matching)</option>
+                  {embedOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <small>Used only with long-term memory for semantic search.</small>
+              </label>
+            )}
+
             <div className="row">
-              <button type="button" className="btn ghost sm" disabled={!provider || mState.loading} onClick={() => loadModels(provider, true)}>
-                Refresh models
+              <button type="button" className="btn ghost sm" disabled={!ready || mState.loading} onClick={() => loadModels(true)}>
+                {mState.loading ? "Loading…" : local ? "Load local models (ollama list)" : "Fetch models"}
               </button>
+              {!mState.loading && !mState.error && models.source && (
+                <small>
+                  {models.chat.length} chat · {models.embedding.length} embedding ·{" "}
+                  {models.source === "cli" ? "from ollama list" : "from API"}
+                </small>
+              )}
               {mState.error && <span className="error">{mState.error}</span>}
             </div>
+            {local && !mState.loading && !models.chat.length && (
+              <small>Pull a model first, e.g. ollama pull llama3.2 and ollama pull nomic-embed-text</small>
+            )}
           </div>
         </fieldset>
 

@@ -1,6 +1,8 @@
 # backend/app/services/persona.py
 import re
+from urllib.parse import urlparse
 
+from app.config.providers import PROVIDERS
 from app.config.settings import settings
 
 ASSISTANT_TRAITS = [
@@ -97,6 +99,27 @@ def validate(d: dict) -> dict:
     model = (d.get("model") or "").strip()
     if not _MODEL_RE.match(model):
         raise ValueError("Choose a model")
+    spec = PROVIDERS.get(provider)
+    if not spec:
+        raise ValueError("Unknown AI provider")
+    is_ollama = spec.get("list") == "ollama"
+    key_source = "custom" if d.get("key_source") == "custom" else "env"
+    ollama_mode = "server" if is_ollama and d.get("ollama_mode") == "server" else "local"
+    base_url = (d.get("base_url") or "").strip()[:300]
+    api_key = (d.get("api_key") or "").strip()[:500]
+    if is_ollama:
+        key_source = "custom" if ollama_mode == "server" else "env"
+    if key_source != "custom" or not is_ollama:
+        base_url = ""
+    if key_source != "custom":
+        api_key = ""
+    if is_ollama and ollama_mode == "server" and key_source == "custom":
+        u = urlparse(base_url)
+        if u.scheme not in ("http", "https") or not u.netloc:
+            raise ValueError("Enter a valid Ollama server URL (http:// or https://)")
+    embedding_model = (d.get("embedding_model") or "").strip()
+    if embedding_model and not _MODEL_RE.match(embedding_model):
+        raise ValueError("Invalid embedding model")
     try:
         budget = int(d.get("token_budget", settings.DEFAULT_TOKEN_BUDGET))
     except (TypeError, ValueError):
@@ -117,6 +140,11 @@ def validate(d: dict) -> dict:
         "custom_prompt": (d.get("custom_prompt") or "").strip()[:1500],
         "provider": provider,
         "model": model,
+        "embedding_model": embedding_model,
+        "key_source": key_source,
+        "api_key": api_key,
+        "ollama_mode": ollama_mode,
+        "base_url": base_url,
         "token_budget": budget,
         "memory_mode": d["memory_mode"],
         "adult_confirmed": bool(d.get("adult_confirmed")) and t == "romantic",
