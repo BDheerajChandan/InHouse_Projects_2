@@ -1,22 +1,63 @@
 /* frontend/personal_bot/src/index.css */
 :root {
-  --bg:#f6f5fb; --surface: #fff; --text: #1d1b2e; --muted: #6b6880; --border: #e3e0f0;
-  --border: #1e293b; --accent: #6366f1; --accent-2: #7c3aed; --accent-soft: #1e1b4b;
-  --accent: #7c5cff; --accent-soft: #efeaff; --bot: #efecf8; --danger: #d63a4a; --radius: 14px;
-  --bot: #59606b; --user: #2563eb; --danger: #f87171; --cyan: #38bdf8; --radius: 12px;
-  color-scheme: light dark; 
+  --bg: #f4f3fb; --surface: #ffffff; --surface-2: #f1effa; --text: #1d1b2e; --muted: #5d5a73;
+  --border: #d6d1ea; --accent: #6d4aff; --accent-soft: #ece7ff; --accent-text: #5b3df0; --link: #5b3df0;
+  --grad-a: #6d4aff; --grad-b: #9b5cf6;
+  --bot: #ebe8f7; --bot-text: #1d1b2e; --bot-meta: #5d5a73;
+  --user: #5b3df0; --user-text: #ffffff; --user-meta: rgba(255, 255, 255, .85);
+  --danger: #c62839; --danger-solid: #c62839; --cyan: #0369a1;
+  --hist-on: #ece7ff; --input-border: #b9aeed; --scroll: #c4bee0; --x: #8a86a3;
+  --disabled-bg: #d4cfea; --disabled-text: #4a4666;
+  --overlay: rgba(29, 27, 46, .55); --pre-bg: #2a2740; --pre-text: #f4f3ff;
+  --radius: 0.9rem;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
 }
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12111a; --surface: #1b1a26; --text: #ecebf5; --muted: #9a97b0; --border: #2c2a3d;
-    --accent: #8f74ff; --accent-soft: #2a2540; --bot: #262436; --danger: #ff6b7a;
+  :root:not([data-theme="light"]) {
+    --bg: #020617; --surface: #0b1220; --surface-2: #111a2e; --text: #e8edf6; --muted: #9aa8c0;
+    --border: #243049; --accent: #6366f1; --accent-soft: #1e1b4b; --accent-text: #c7d2fe; --link: #a5b4fc;
+    --grad-a: #4f46e5; --grad-b: #7c3aed;
+    --bot: #1e293b; --bot-text: #e8edf6; --bot-meta: #9aa8c0;
+    --user: #2563eb; --user-text: #ffffff; --user-meta: rgba(255, 255, 255, .85);
+    --danger: #f87171; --danger-solid: #b91c1c; --cyan: #38bdf8;
+    --hist-on: #1a1f4d; --input-border: #4b50b8; --scroll: #334155; --x: #64748b;
+    --disabled-bg: #1e293b; --disabled-text: #94a3b8;
+    --overlay: rgba(2, 6, 23, .78); --pre-bg: rgba(0, 0, 0, .4); --pre-text: #eeeeee;
+    color-scheme: dark;
   }
 }
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+:root[data-theme="dark"] {
+  --bg: #020617; --surface: #0b1220; --surface-2: #111a2e; --text: #e8edf6; --muted: #9aa8c0;
+  --border: #243049; --accent: #6366f1; --accent-soft: #1e1b4b; --accent-text: #c7d2fe; --link: #a5b4fc;
+  --grad-a: #4f46e5; --grad-b: #7c3aed;
+  --bot: #1e293b; --bot-text: #e8edf6; --bot-meta: #9aa8c0;
+  --user: #2563eb; --user-text: #ffffff; --user-meta: rgba(255, 255, 255, .85);
+  --danger: #f87171; --danger-solid: #b91c1c; --cyan: #38bdf8;
+  --hist-on: #1a1f4d; --input-border: #4b50b8; --scroll: #334155; --x: #64748b;
+  --disabled-bg: #1e293b; --disabled-text: #94a3b8;
+  --overlay: rgba(2, 6, 23, .78); --pre-bg: rgba(0, 0, 0, .4); --pre-text: #eeeeee;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+/* fluid root size: ~14px on phones, ~15.4px at 1366px, ~17px on large screens */
+html { font-size: clamp(14px, 0.25vw + 12px, 17px); -webkit-text-size-adjust: 100%; }
+html, body, #root { height: 100%; margin: 0; }
+@supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+body {
+  font-family: var(--font); font-size: 1rem; line-height: 1.55;
+  background: var(--bg); color: var(--text);
+  overflow-x: hidden; -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+img, svg { max-width: 100%; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #243049; border-radius: 8px; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
