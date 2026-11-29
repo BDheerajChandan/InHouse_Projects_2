@@ -51,6 +51,7 @@ export const api = {
   deleteConv: (bid, id) => req(`${b(bid)}/conversations/${id}`, { method: "DELETE" }),
 
   listMemories: (bid) => req(`${b(bid)}/memories`),
+  addMemory: (bid, content) => req(`${b(bid)}/memories`, { method: "POST", body: { content } }),
   updateMemory: (bid, id, content) => req(`${b(bid)}/memories/${id}`, { method: "PATCH", body: { content } }),
   deleteMemory: (bid, id) => req(`${b(bid)}/memories/${id}`, { method: "DELETE" }),
   clearMemories: (bid) => req(`${b(bid)}/memories`, { method: "DELETE" }),

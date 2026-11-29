@@ -165,7 +165,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
     setErrs([]);
   }
 
-  function submit(e) {
+  function submit(e, openChat = false) {
     e.preventDefault();
     const list = [];
     const budgetNum = Number(budget);
@@ -205,7 +205,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
       token_budget: budgetNum,
       memory_mode: mode,
       adult_confirmed: romantic && adult,
-    });
+    }, openChat);
   }
 
   const keyInput = (label, optional) => (
@@ -230,7 +230,7 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
   return (
     <div className="backdrop">
       <form className="modal" onSubmit={submit} aria-labelledby="cfg-title">
-        <h1 id="cfg-title">{initial ? "Companion settings" : "Set up your companion"}</h1>
+        <h1 id="cfg-title">{initial ? "Edit bot" : "Create new bot"}</h1>
 
         <fieldset>
           <legend>Assistant type</legend>
@@ -514,8 +514,13 @@ export default function ConfigModal({ options, initial, saving, error, onSave, o
               Cancel
             </button>
           )}
+          {!initial && (
+            <button type="button" className="btn" disabled={saving} onClick={(e) => submit(e, true)}>
+              Save & open chat
+            </button>
+          )}
           <button className="btn primary" disabled={saving}>
-            {saving ? "Saving…" : initial ? "Save settings" : "Start chatting"}
+            {saving ? "Saving…" : "Save"}
           </button>
         </div>
       </form>

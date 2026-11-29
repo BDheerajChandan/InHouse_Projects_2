@@ -1,11 +1,11 @@
 // frontend/personal_bot/src/components/MemoryModal.jsx
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
-import { MODE_INFO, MODE_LABEL } from "../utils/constants";
 
-export default function MemoryModal({ botId, cfg, onClose, onDeleted }) {
+export default function MemoryModal({ botId, cfg, onClose }) {
   const [mems, setMems] = useState([]);
   const [edit, setEdit] = useState(null);
+  const [text, setText] = useState("");
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -20,6 +20,16 @@ export default function MemoryModal({ botId, cfg, onClose, onDeleted }) {
       setErr(e.message);
     }
   }
+
+  const add = (e) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (t.length < 2) return;
+    run(async () => {
+      setMems(await api.addMemory(botId, t));
+      setText("");
+    });
+  };
 
   const saveEdit = () =>
     run(async () => {
@@ -41,31 +51,28 @@ export default function MemoryModal({ botId, cfg, onClose, onDeleted }) {
       setMems([]);
     });
 
-  const deleteBot = () =>
-    window.confirm(`Delete "${cfg.display_name}" with all its chats and memories? This cannot be undone.`) &&
-    run(async () => {
-      await api.deleteBot(botId);
-      onDeleted();
-    });
-
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="modal narrow" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Memory">
+      <div className="modal narrow" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Memories">
         <div className="row between">
-          <h1>Memory</h1>
+          <h1>{cfg.display_name}'s memories</h1>
           <button className="icon" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        <div>
-          <strong>{MODE_LABEL[cfg.memory_mode]}</strong>
-          <small className="block">{MODE_INFO[cfg.memory_mode]}</small>
-        </div>
+        <small>
+          Long-term memory saves useful facts from your chats (preferences, goals, projects) and uses them in later
+          conversations. You can also add your own below.
+        </small>
+
+        <form className="row grow" onSubmit={add}>
+          <label className="field" style={{ flex: 1 }}>
+            <input value={text} maxLength={200} placeholder="e.g. My name is Dheeraj, I prefer short answers" onChange={(e) => setText(e.target.value)} />
+          </label>
+          <button className="btn primary" disabled={text.trim().length < 2}>Save memory</button>
+        </form>
 
         {err && <p className="error" role="alert">{err}</p>}
-        {cfg.memory_mode !== "long_term" && mems.length > 0 && (
-          <small>Saved memories below are not used in this mode.</small>
-        )}
-        {mems.length === 0 && <small>No saved memories.</small>}
+        {mems.length === 0 && <small>No saved memories yet.</small>}
 
         <div className="stack">
           {mems.map((m) => (
@@ -91,10 +98,11 @@ export default function MemoryModal({ botId, cfg, onClose, onDeleted }) {
           ))}
         </div>
 
-        <div className="row">
-          {mems.length > 0 && <button className="btn ghost danger" onClick={clearMems}>Clear all memories</button>}
-          <button className="btn ghost danger" onClick={deleteBot}>Delete this bot</button>
-        </div>
+        {mems.length > 0 && (
+          <div className="row">
+            <button className="btn ghost danger" onClick={clearMems}>Clear all memories</button>
+          </div>
+        )}
       </div>
     </div>
   );

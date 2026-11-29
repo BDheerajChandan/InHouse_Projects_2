@@ -23,7 +23,7 @@ function Clock() {
   );
 }
 
-export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
+export default function Chat({ botId, cfg, onBack, onSettings }) {
   const [convId, setConvId] = useState(null);
   const [convs, setConvs] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -225,6 +225,7 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
           convId={convId}
           open={sideOpen}
           canExport={visible.length > 0}
+          canMemory={cfg.memory_mode === "long_term"}
           onNew={newChat}
           onOpen={openConv}
           onDelete={removeConv}
@@ -238,9 +239,12 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
         <section className="main">
           <div className="main-head">
             <strong>🤖 {cfg.display_name}</strong>
-            <small>
-              Bot: {botId.slice(0, 8)} · Chat: {convId ? convId.slice(0, 8) : "new"} · {label} · {MODE_LABEL[cfg.memory_mode]}
-            </small>
+            <div className="meta-chips">
+              <span className="badge">{label}</span>
+              <span className="badge">{MODE_LABEL[cfg.memory_mode]}</span>
+              <span className="badge">{cfg.model}</span>
+              <small>Chat: {convId ? convId.slice(0, 8) : "new"}</small>
+            </div>
           </div>
 
           <div className="messages" ref={listRef} onScroll={onScroll} aria-live="polite">
@@ -315,7 +319,7 @@ export default function Chat({ botId, cfg, onBack, onSettings, onDeleted }) {
         </section>
       </div>
 
-      {memOpen && <MemoryModal botId={botId} cfg={cfg} onClose={() => setMemOpen(false)} onDeleted={onDeleted} />}
+    {memOpen && <MemoryModal botId={botId} cfg={cfg} onClose={() => setMemOpen(false)} />}
     </div>
   );
 }

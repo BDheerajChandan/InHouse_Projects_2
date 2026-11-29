@@ -13,7 +13,7 @@ export default function Home() {
   const nav = useNavigate();
   const [options, setOptions] = useState(null);
   const [bots, setBots] = useState(null);
-  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState(null); // null | "new" | bot object (edit)
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [loadErr, setLoadErr] = useState("");
@@ -30,14 +30,30 @@ export default function Home() {
 
   useEffect(load, []);
 
-  async function create(payload) {
+  function openForm(v) {
+    setError("");
+    setForm(v);
+  }
+
+  async function save(payload, openChat) {
     setSaving(true);
     setError("");
     try {
-      const bot = await api.createBot(payload);
-      nav(`/bots/${bot.id}`);
+      if (form === "new") {
+        const bot = await api.createBot(payload);
+        if (openChat) {
+          nav(`/bots/${bot.id}`);
+          return;
+        }
+        setBots((l) => [bot, ...l]);
+      } else {
+        const bot = await api.updateBot(form.id, payload);
+        setBots((l) => l.map((x) => (x.id === bot.id ? bot : x)));
+      }
+      setForm(null);
     } catch (e) {
       setError(e.message);
+    } finally {
       setSaving(false);
     }
   }
@@ -65,9 +81,7 @@ export default function Home() {
     <div className="home">
       <div className="home-head">
         <h1>My Bots</h1>
-        <button className="btn primary" onClick={() => { setError(""); setCreating(true); }}>
-          + Create new bot
-        </button>
+        <button className="btn primary" onClick={() => openForm("new")}>+ Create new bot</button>
       </div>
 
       {loadErr && <p className="error" role="alert">{loadErr}</p>}
@@ -91,25 +105,27 @@ export default function Home() {
               </div>
               <div className="row">
                 <Link className="btn primary sm" to={`/bots/${b.id}`}>Open chat</Link>
+                <button className="btn sm" onClick={() => openForm(b)}>Edit</button>
                 <button className="btn ghost sm danger" onClick={() => remove(b)}>Delete</button>
               </div>
             </div>
           ))}
-          <button className="bot-new" onClick={() => { setError(""); setCreating(true); }}>
+          <button className="bot-new" onClick={() => openForm("new")}>
             <span>+</span>
             Create new bot
           </button>
         </div>
       )}
 
-      {creating && (
+      {form && (
         <ConfigModal
+          key={form === "new" ? "new" : form.id}
           options={options}
-          initial={null}
+          initial={form === "new" ? null : form}
           saving={saving}
           error={error}
-          onSave={create}
-          onCancel={() => setCreating(false)}
+          onSave={save}
+          onCancel={() => setForm(null)}
         />
       )}
     </div>

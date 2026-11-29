@@ -55,7 +55,6 @@ export default function BotPage() {
         botId={botId}
         cfg={bot}
         onBack={() => nav("/")}
-        onDeleted={() => nav("/")}
         onSettings={() => {
           setError("");
           setEditing(true);
