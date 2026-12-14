@@ -12,6 +12,7 @@ import Achievements    from "./components/Achievements";
 
 // Config imports — used ONLY by the PDF generator
 import profileLinks    from "./Config/profile_links.json";
+import contact         from "./Config/0_contact.json";
 import summaryData     from "./Config/1_summary.json";
 import workData        from "./Config/2_Work_Experience.json";
 import projectsData    from "./Config/3_projects_links.json";
@@ -26,11 +27,11 @@ export default function App() {
   const resumeRef = useRef(null);
 
   const handleDownload = () => {
-    generateResumePDF({
-      name:            "B.Dheeraj Chandan",
-      contact:         "Bhubaneswar, Odisha",
-      phone:           "+91-0000000000",
-      email:           "",
+generateResumePDF({
+  name:            contact.name,
+  contact:         contact.location,
+  phone:           contact.phone,
+  email:           contact.email,
       links:           profileLinks,
       summary:         summaryData.summary,
       work:            workData,

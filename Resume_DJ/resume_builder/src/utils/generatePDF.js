@@ -199,7 +199,11 @@ export function generateResumePDF({
   // ── Contact ───────────────────────────────────────────────────────────────
   w.doc.setFont(FONT, "normal");
   w.doc.setFontSize(SIZE_VAL);
-  const contactLine = [contact, email, phone].filter(Boolean).join("  |  ");
+  const contactLine = [
+    contact,
+    email && `Email: ${email}`,
+    phone && `Phone: ${phone}`,
+  ].filter(Boolean).join("  |  ");
   w.doc.text(contactLine, MARGIN_L, w.y);
   w.y += LINE_H_KEY;
 

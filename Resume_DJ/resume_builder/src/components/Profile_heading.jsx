@@ -1,21 +1,22 @@
 // src/components/Profile_heading.jsx
 import profileLinks from "../Config/profile_links.json";
 import summaryData  from "../Config/1_summary.json";
+import contact      from "../Config/0_contact.json";
 
 export default function ProfileHeading() {
   return (
     <header className="resume-section profile-header" role="banner">
 
       {/* Name */}
-      <h1 className="profile-name">B.Dheeraj Chandan</h1>
+      <h1 className="profile-name">{contact.name}</h1>
 
       {/* Contact — explicit labels for ATS parsing */}
       <p className="profile-contact value-text">
-        Bhubaneswar, Odisha
+        {contact.location}
         <span className="pipe"> | </span>
-        <span >Email: ""</span>
+        <span>Email: {contact.email}</span>
         <span className="pipe"> | </span>
-        <span>Phone: +91-0000000000</span>
+        <span>Phone: {contact.phone}</span>
       </p>
 
       {/* Profile links — LinkedIn on its own labelled line */}
