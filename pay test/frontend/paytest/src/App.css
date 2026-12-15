@@ -1,0 +1,445 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #172033;
+}
+
+
+/* LOGIN PAGE */
+
+.auth-page {
+    min-height: 100vh;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: #f4f7fb;
+
+    padding: 20px;
+}
+
+
+.auth-card {
+
+    width: 100%;
+
+    max-width: 430px;
+
+    padding: 36px;
+
+    background: white;
+
+    border-radius: 18px;
+
+    border: 1px solid #e6eaf0;
+
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.06);
+
+}
+
+
+.logo {
+
+    width: 48px;
+
+    height: 48px;
+
+    background: #2563eb;
+
+    color: white;
+
+    border-radius: 12px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    font-size: 24px;
+
+    font-weight: bold;
+
+}
+
+
+.auth-card h1 {
+
+    margin-top: 22px;
+
+    margin-bottom: 8px;
+
+    font-size: 28px;
+
+}
+
+
+.subtitle {
+
+    color: #687386;
+
+    margin-bottom: 28px;
+
+}
+
+
+/* INPUT FIELDS */
+
+.form-group {
+
+    margin-bottom: 18px;
+
+}
+
+
+.form-group label {
+
+    display: block;
+
+    margin-bottom: 8px;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+}
+
+
+.form-group input {
+
+    width: 100%;
+
+    padding: 13px;
+
+    border: 1px solid #d9e0ea;
+
+    border-radius: 9px;
+
+    font-size: 15px;
+
+    outline: none;
+
+}
+
+
+.form-group input:focus {
+
+    border-color: #2563eb;
+
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+
+}
+
+
+/* LOGIN BUTTON */
+
+.login-button {
+
+    width: 100%;
+
+    padding: 14px;
+
+    background: #2563eb;
+
+    color: white;
+
+    border: none;
+
+    border-radius: 9px;
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+}
+
+
+.login-button:hover {
+
+    background: #1d4ed8;
+
+}
+
+
+.login-button:disabled {
+
+    opacity: 0.6;
+
+    cursor: wait;
+
+}
+
+
+/* SWITCH LOGIN / REGISTER */
+
+.switch-mode {
+
+    text-align: center;
+
+    margin-top: 24px;
+
+    color: #687386;
+
+    font-size: 14px;
+
+}
+
+
+.switch-mode button {
+
+    border: none;
+
+    background: none;
+
+    color: #2563eb;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+    margin-left: 5px;
+
+}
+
+
+/* ERROR */
+
+.error-message {
+
+    background: #fff1f2;
+
+    color: #be123c;
+
+    padding: 12px;
+
+    border-radius: 8px;
+
+    margin-bottom: 15px;
+
+    font-size: 14px;
+
+}
+
+
+/* PAYMENT DASHBOARD */
+
+.page {
+
+    min-height: 100vh;
+
+    background: #f4f7fb;
+
+}
+
+
+.topbar {
+
+    height: 72px;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding: 0 7%;
+
+    background: white;
+
+    border-bottom: 1px solid #e6eaf0;
+
+}
+
+
+.topbar h2 {
+
+    font-size: 21px;
+
+}
+
+
+.logout-button {
+
+    background: transparent;
+
+    color: #2563eb;
+
+    border: none;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+    font-size: 15px;
+
+}
+
+
+/* PAYMENT CARD */
+
+.payment-container {
+
+    display: flex;
+
+    justify-content: center;
+
+    padding: 100px 20px;
+
+}
+
+
+.payment-card {
+
+    width: 100%;
+
+    max-width: 450px;
+
+    background: white;
+
+    border: 1px solid #e6eaf0;
+
+    border-radius: 18px;
+
+    padding: 40px 30px;
+
+    text-align: center;
+
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.06);
+
+}
+
+
+.payment-icon {
+
+    width: 65px;
+
+    height: 65px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    margin: auto;
+
+    background: #eff6ff;
+
+    color: #2563eb;
+
+    border-radius: 18px;
+
+    font-size: 30px;
+
+    font-weight: bold;
+
+}
+
+
+.payment-card h1 {
+
+    font-size: 25px;
+
+    margin-top: 25px;
+
+}
+
+
+.payment-card p {
+
+    color: #687386;
+
+    line-height: 1.6;
+
+    margin-bottom: 28px;
+
+}
+
+
+/* PAY BUTTON */
+
+.pay-button {
+
+    width: 200px;
+
+    padding: 14px;
+
+    background: #2563eb;
+
+    color: white;
+
+    border: none;
+
+    border-radius: 9px;
+
+    font-size: 16px;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+}
+
+
+.pay-button:hover {
+
+    background: #1d4ed8;
+
+}
+
+
+.pay-button:disabled {
+
+    opacity: 0.6;
+
+    cursor: wait;
+
+}
+
+
+/* PAYMENT STATUS */
+
+.message {
+
+    margin-top: 22px;
+
+    padding: 13px;
+
+    border-radius: 9px;
+
+    background: #ecfdf5;
+
+    color: #047857;
+
+    font-size: 14px;
+
+    line-height: 1.5;
+
+}
+
+
+@media (max-width: 480px) {
+
+    .auth-card,
+    .payment-card {
+
+        padding: 26px 20px;
+
+    }
+
+    .payment-container {
+
+        padding-top: 60px;
+
+    }
+
+}
